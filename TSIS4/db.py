@@ -37,9 +37,15 @@ def init_db():
             cur.execute(SCHEMA)
         available = True
         error_message = ""
-    except psycopg2.Error as e:
+    except UnicodeDecodeError:
+        # On Russian/Kazakh Windows the server's error text is not UTF-8;
+        # this almost always means a wrong password in config.py.
         available = False
-        error_message = str(e).strip().splitlines()[0] if str(e).strip() else "database error"
+        error_message = "Cannot connect: check the password in config.py"
+    except Exception as e:  # psycopg2.Error, wrong settings, server off
+        available = False
+        text = str(e).strip()
+        error_message = text.splitlines()[0] if text else "database error"
     return available
 
 
@@ -63,7 +69,7 @@ def save_result(username, score, level):
                 (pid, score, level),
             )
         return True
-    except psycopg2.Error:
+    except Exception:
         return False
 
 
@@ -79,7 +85,7 @@ def personal_best(username):
                 (username,),
             )
             return cur.fetchone()[0]
-    except psycopg2.Error:
+    except Exception:
         return 0
 
 
@@ -96,5 +102,5 @@ def top10():
                    LIMIT 10"""
             )
             return cur.fetchall()
-    except psycopg2.Error:
+    except Exception:
         return []
